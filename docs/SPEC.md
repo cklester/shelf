@@ -125,7 +125,8 @@ Only files with a supported extension are shown; everything else in the folder i
 | Google Drive (v1) | Google Identity Services token flow; 1-hour tokens, renewed silently while signed in to Google | Read-only Drive (to browse `Books/`); app-data folder (for sync) | Drive API v3: list children of a folder ID; download with `alt=media`, byte ranges supported | Read-only Drive is restricted; own-project mode avoids the cap, Quick mode uses per-file access (see Google access modes) |
 | OneDrive (v1.1) | Auth code with PKCE (MSAL.js or a small hand-written flow, to decide); refresh tokens kept in the browser, about 24 hours for browser-only apps | Read files; read/write the app folder | Microsoft Graph: `/children` of an item; `/content` returns a download URL that supports byte ranges | Works for personal and work accounts if the tenant allows it |
 | Dropbox (idea, not scheduled) | OAuth with PKCE; long-lived refresh tokens | Read file content; app folder *or* full Dropbox, not both (see below) | Dropbox API `list_folder`, `download`, byte ranges supported | Same adapter shape; needs the app-folder decision first |
-| WebDAV / Calibre-Web (idea, not scheduled) | Username and password or OPDS | n/a | PROPFIND / OPDS feed | For self-hosters; only servers that send CORS headers over HTTPS |
+| WebDAV (v1.1, planned) | Username and password (HTTP Basic), stored on the device | Read-only account for the library; write access only to a separate sync folder | `PROPFIND Depth: 1`; `GET`, byte ranges supported | For self-hosters; only servers that send CORS headers over HTTPS. See "WebDAV" under Sources in v1.1 |
+| OPDS / Calibre-Web (idea, not scheduled) | Username and password | n/a | OPDS feed | Same limits as WebDAV |
 
 Sign-in tokens are stored per source in the browser (IndexedDB) and never leave the device. Signing out of a source deletes its tokens, its cached listings and any of its books on the device.
 
@@ -139,7 +140,7 @@ Sign-in tokens are stored per source in the browser (IndexedDB) and never leave 
 - Book and listing keys use the source id, not the provider kind (today they use `gdrive:`), so two accounts of the same provider never collide. Existing keys are migrated once.
 - Auth state, the setup wizard and error mapping move behind the adapter (each provider brings its own wizard and its own error explanations).
 - Settings → Sources lists every source with Add, Reconnect and Sign out; Home shows one card per source (see User flows). The Google-only section in Settings goes.
-- Sync uses one *sync home* (the first source added; see Sync). Other sources' progress and covers sync through it.
+- Each source syncs its own books' progress and covers to its own storage (decided 8 Dec 2026; see Syncing). There is no single sync home.
 
 **OneDrive.**
 
@@ -149,9 +150,41 @@ Sign-in tokens are stored per source in the browser (IndexedDB) and never leave 
 - Sign-in lifetime: Microsoft gives browser-only apps refresh tokens of about 24 hours. Silent renewal may not survive that (browsers increasingly block the hidden-frame renewal), so expect a Reconnect tap roughly once a day on each device. Measure this in real use before deciding it is acceptable.
 - Open decision: MSAL.js (Microsoft's official library, sizeable dependency) or a small hand-written PKCE flow (no dependency, more code to own).
 
-**Dropbox (idea).** Works fully in the browser with long-lived tokens and a free developer app. The catch: a Dropbox app gets *either* its own app folder (`Apps/Shelf/`) *or* the whole Dropbox, never both. Options, if it is ever built: (a) the library lives inside `Apps/Shelf/`; (b) full access, with sync data written to a visible folder outside the library (never inside it, see the read-only rule); (c) Dropbox can never be the sync home and always syncs through Drive or OneDrive.
+**Dropbox (idea).** Works fully in the browser with long-lived tokens and a free developer app. The catch: a Dropbox app gets *either* its own app folder (`Apps/Shelf/`) *or* the whole Dropbox, never both. Options, if it is ever built: (a) the library lives inside `Apps/Shelf/`; (b) full access, with sync data written to a visible folder outside the library (never inside it, see the read-only rule). (Option (c), syncing through Drive or OneDrive, is out since 8 Dec 2026: each source syncs to itself.)
 
-**WebDAV and OPDS (idea).** Nextcloud, ownCloud, Synology, Koofr, Calibre-Web, Kavita. A browser app can only reach servers that allow it (CORS headers), and most don't by default; with no proxy, the user must configure their server. Plain `http://` servers at home are blocked from the HTTPS app. Needs a password stored on the device. Only for people who run and can configure their own server.
+**WebDAV (v1.1, planned 8 Dec 2026; built after the groundwork above, not before).** For a home server the owner runs, e.g. CopyParty reached over Tailscale at `https://filebox.<tailnet>.ts.net/books/`, possibly shared with family. Also fits Nextcloud, ownCloud, Synology and Koofr. A browser app can only reach servers that allow it (CORS headers), and most don't by default; with no proxy, the user must configure their server. Only for people who run and can configure their own server. The plan:
+
+- **Setup.** "My own server (WebDAV)" on Welcome and in Settings → Sources, with three fields: server URL, username, password (HTTP Basic; a read-only account is best). Only `https://` URLs are accepted: plain `http://` is blocked as mixed content on the HTTPS app. A pasted `user:pass@` is removed from the URL. Credentials are stored on the device (IndexedDB), like the Google client ID and tokens. They are never committed or logged, and Diagnostics shows the address with the tailnet name masked and no username or password. Sign-in is one `PROPFIND Depth: 0` request to check the login. Signing out deletes the credentials, listings and that source's books on the device.
+- **Browsing.** `PROPFIND Depth: 1`, with the multistatus XML parsed by the browser's `DOMParser` (elements matched by the `DAV:` namespace, not by prefix). Folders come from `resourcetype/collection`. Size comes from `getcontentlength` and the modified date from `getlastmodified`. The version is `getetag`, or the modified date plus size if there is no etag. Names may be percent-encoded, contain spaces or non-ASCII characters, and `href` values may be full URLs or paths; `/a/b` and `/a/b/` are the same folder. The folder's own entry, dot-files and unsupported formats are skipped. The server URL is the top folder; the root picker walks down from there.
+- **Book identity.** The path below the server URL. WebDAV has no file ids, so **renaming or moving a book on the server loses its position** (Drive keeps it).
+- **Download.** `GET` with Shelf's own `Authorization` header and `credentials: 'omit'`, so Chrome's login box never appears. Streamed into OPFS with progress, as for Drive. `range` is passed through as a `Range` header for when PDFs stream (v1.0).
+- **Read-only.** All requests to the library go through one function that allows only `GET`, `HEAD` and `PROPFIND`; a test checks that it refuses `PUT`, `DELETE`, `MOVE`, `COPY`, `MKCOL` and `PROPPATCH`.
+- **Sync.** On the server itself, since each source syncs to its own storage (see Syncing). WebDAV has no hidden app folder, so the user names a sync folder outside the library (e.g. `/shelf-data/`). That folder needs write access (a second account or per-folder permissions) and `PUT` (plus `MKCOL` if Shelf creates the folder), for that folder only; the library stays read-only. When this is built, hard rule 3 in CLAUDE.md is reworded to allow writes to this folder.
+- **Errors.** Chrome reports a CORS block, a refused local-network permission and an unreachable host as the same network error, so Shelf works out which it was:
+
+  | Check | Message |
+  | --- | --- |
+  | Device offline | The usual "No connection" |
+  | The local-network permission is `denied` | "Chrome is blocking Shelf from your home network. Allow Local network access for this site in Chrome's site settings." |
+  | A plain `no-cors` request gets through | "Your server answered but didn't allow Shelf (CORS). Check its CORS settings." |
+  | That fails too | "Can't reach your server; is Tailscale connected?" |
+  | 401 / 403 / 404 | Wrong username or password / this account can't read that folder / folder not found |
+  | 405 or 501 on `PROPFIND` | "WebDAV isn't turned on at this address." |
+
+  Books already on the device keep opening offline.
+- **Local network access.** Tailscale addresses are private, so Chrome may ask once whether Shelf may reach devices on the local network. A refusal shows the message above.
+- **Server CORS settings** (for the owner's GitHub Pages address):
+  - `Access-Control-Allow-Origin: https://cklester.github.io` (an origin has no path; add `http://localhost:5173` for development)
+  - `Access-Control-Allow-Methods: GET, HEAD, PROPFIND, OPTIONS` (plus `PUT`, and `MKCOL` if needed, on the sync folder only)
+  - `Access-Control-Allow-Headers: Authorization, Depth, Content-Type, Range` (`Content-Type` because `PROPFIND` sends an XML body)
+  - `Access-Control-Expose-Headers: ETag, Content-Range, Accept-Ranges, Content-Length`
+  - `Access-Control-Max-Age: 86400`. No `Allow-Credentials` (Shelf sends no cookies). Optional and harmless: `Access-Control-Allow-Private-Network: true` on preflights.
+  - `OPTIONS` must answer 2xx **without a login** (browsers never send credentials on the preflight), and the CORS headers must also be on 401, 403, 404 and 5xx responses, or a wrong password looks like a CORS error.
+- **Interface changes** (part of the groundwork): `getToken()` leaves the interface and becomes private to each provider. Each source gains an id, a label, a status (signed out, signed in, reconnect), `ready()` ("can make calls without a tap", replacing the Google token check in listing and sync), its own error mapping and setup screen. `appData` stays, implemented by each source on its own storage.
+- **Tests.** Vitest tests for the `PROPFIND` parser (with real CopyParty responses captured from the server, titles trimmed), URL handling, error mapping and the allowed-methods guard. Vitest runs in Node, which has no `DOMParser`, so a small dev-only DOM library (`happy-dom`, MIT) is added when this is built, with the owner's OK.
+- **Open, decide in v1.1: the Content Security Policy.** `connect-src` lists only Google's hosts, and the policy is a `<meta>` tag fixed at build time, so it can't name each user's server. Options: `https://*.ts.net` (Tailscale servers only, stays tight) or `https:` (any server, much looser).
+
+**OPDS and Calibre-Web, Kavita (idea).** Same browser limits as WebDAV (CORS, HTTPS, a password on the device). Not scheduled.
 
 **Not possible or not worth it (as of Dec 2026).** iCloud Drive and Proton Drive: no public web API. Amazon Drive: shut down. Box: likely needs a server-side client secret for sign-in; check before considering. pCloud: may be possible but niche. MEGA: possible but needs a large encryption library.
 
@@ -263,9 +296,9 @@ The device holds three things: the app itself, small metadata, and the book file
 
 ## Syncing progress across devices
 
-Reading position syncs through a hidden app folder in your own cloud account, so there is still no server and nothing ever lands in `Books/`.
+Reading position syncs through storage in your own account on each source, so there is still no server and nothing ever lands in `Books/`.
 
-- **Where:** one *sync home*, the first source you add (normally your Google Drive). Google's app-data folder and OneDrive's app folder are invisible in the normal file view and readable only by Shelf.
+- **Where:** on the book's own source (decided 8 Dec 2026): Google Drive books sync to Drive's app-data folder, OneDrive books to OneDrive's app folder, WebDAV books to a sync folder the user names on that server, outside the library. Google's app-data folder and OneDrive's app folder are invisible in the normal file view and readable only by Shelf.
 - **What:** one small JSON file per book, named by its book ID, plus `settings.json` and a `covers/` folder of extracted thumbnails.
 
 ```json
@@ -284,7 +317,7 @@ Reading position syncs through a hidden app folder in your own cloud account, so
 - **Conflicts:** last write wins by `updatedAt`. If another device is more than a few pages ahead, Shelf asks: "You're further along on your Windows PC. Jump to page 212?"
 - **Offline:** changes queue locally and upload on reconnect.
 
-Books from a second source (say OneDrive) still sync through the one sync home, so you sign in to the sync home on every device. Settings can sync too (theme, fonts), with a per-device override for things like font size on a phone versus a tablet.
+Each source's books sync only while you're signed in to that source on the device, which reading them needs anyway. Settings can sync too (theme, fonts), with a per-device override for things like font size on a phone versus a tablet.
 
 ## Native feel
 
@@ -335,7 +368,7 @@ Shelf never sees your books or tokens on a server because there is no server; ev
 
 - **Least privilege.** Read-only access to files plus the app-only folder. Shelf cannot modify or delete anything in `Books/`, by design and by permission.
 - **Tokens stay local.** Kept in IndexedDB on each device, never in URLs, never logged. Google tokens expire after an hour; OneDrive refresh tokens can be revoked from your Microsoft account.
-- **Locked-down page.** A strict Content Security Policy allows only the app's own scripts plus Google's and Microsoft's sign-in and API hosts.
+- **Locked-down page.** A strict Content Security Policy allows only the app's own scripts plus Google's and Microsoft's sign-in and API hosts. WebDAV (v1.1) will need its servers allowed too; how widely is decided then (see Sources in v1.1).
 - **Sandboxed books.** Books render in a sandboxed iframe with scripts disabled.
 - **No tracking.** No analytics, ads or third-party scripts in v1. Crash reports, if ever added, are opt-in.
 - **Open source.** The code is public on GitHub, so anyone can check what it does with their account.
@@ -390,7 +423,9 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 - **Limits:** no new dependency. It works offline on downloaded books.
 - **Look:** keep the design plain and generic, with no styling copied from Spritz or other apps.
 
-**Sources for v1.1, 4 Dec 2026:** Google Drive and OneDrive are the primary targets; OneDrive comes after the groundwork for more than one source. Dropbox, WebDAV and OPDS stay as ideas, not scheduled; iCloud Drive, Proton Drive and Amazon Drive are not possible. Details, open decisions (MSAL.js or a hand-written flow; whether a daily OneDrive Reconnect is acceptable; Dropbox app-folder option) and the reasons are under Sources → "Sources in v1.1".
+**Sources for v1.1, 4 Dec 2026:** Google Drive and OneDrive are the primary targets; OneDrive comes after the groundwork for more than one source. WebDAV is planned for v1.1 after the groundwork (plan of 8 Dec 2026); Dropbox and OPDS stay as ideas, not scheduled; iCloud Drive, Proton Drive and Amazon Drive are not possible. Details, open decisions (MSAL.js or a hand-written flow; whether a daily OneDrive Reconnect is acceptable; Dropbox app-folder option) and the reasons are under Sources → "Sources in v1.1".
+
+**WebDAV and per-source sync, 8 Dec 2026:** a WebDAV source (for a home server, e.g. CopyParty over Tailscale, perhaps for family) was planned and left in v1.1, after the multi-source groundwork; nothing is built now. Each source now syncs its own progress and covers to itself instead of through one sync home. Still open for v1.1: how widely the Content Security Policy allows WebDAV servers, and adding `happy-dom` for the parser tests. The plan, server CORS settings and error messages are under Sources → "Sources in v1.1" → WebDAV.
 
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
