@@ -3,6 +3,7 @@
   // a colour taken from the title. A ring shows how far through it you are;
   // a check shows it's on this device.
   import Icon from './Icon.svelte';
+  import { titleHue } from '$lib/library/folders';
 
   let {
     title,
@@ -12,7 +13,7 @@
     here = false,
   }: { title: string; cover?: string; percent?: number; finished?: boolean; here?: boolean } = $props();
 
-  const hue = $derived([...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360);
+  const hue = $derived(titleHue(title));
   const R = 8;
   const C = 2 * Math.PI * R;
 </script>
