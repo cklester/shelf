@@ -4,7 +4,7 @@
 
 Shelf is a free, installable web app that turns a folder in your Google Drive (say, `Books/`) into a library. Browse it, open a book, and read. Books you open are kept on the device for offline reading, and your place follows you between devices. Your books stay in your Drive, untouched.
 
-- **Live app:** https://hightechforms.github.io/shelf/
+- **Live app:** https://cklester.github.io/shelf/
 - **Status:** v0.5 "Read for real", in daily use (see [Roadmap](#roadmap)).
 - **Works on:** Android (Chrome) and desktop Chrome or Edge on Windows, Mac and Linux. iPhone and iPad are not supported ([why?](#why-not-iphone-or-ipad)).
 
@@ -71,7 +71,7 @@ Shelf reads a folder you already have, so Google requires each person to connect
 1. **Create a Google Cloud project.** Free, no credit card.
 2. **Turn on the Google Drive API.**
 3. **Set up the consent screen,** and add yourself as a test user.
-4. **Create an OAuth client ID** of type "Web application", with `https://hightechforms.github.io` as an authorized JavaScript origin.
+4. **Create an OAuth client ID** of type "Web application", with `https://cklester.github.io` as an authorized JavaScript origin.
 5. **Paste your client ID into Shelf and sign in,** then pick your books folder.
 
 Google shows a "Google hasn't verified this app" notice the first time. That's expected: it's your own app, and you approve it once.
@@ -116,7 +116,7 @@ To use Shelf on another device, open the same address there, paste the same clie
 | "This book isn't on this device yet" | You're offline, and the book hasn't been opened on this device. Open it once while online. |
 | A new folder or book doesn't show | Tap Refresh in the Library. |
 | No **Update** button after a release | Settings → App → Check for updates, or close and reopen the app. |
-| Error about the client ID or origin | Check that the client ID's authorized JavaScript origins include `https://hightechforms.github.io` (no path, no trailing slash). |
+| Error about the client ID or origin | Check that the client ID's authorized JavaScript origins include `https://cklester.github.io` (no path, no trailing slash). |
 | A PDF won't open | Password-protected PDFs aren't supported yet. |
 
 ## Roadmap
@@ -142,9 +142,9 @@ The full design is in [`docs/SPEC.md`](docs/SPEC.md).
 
 Shelf is a personal project, built in the phases above. There are no dates and no promises, but every suggestion is read, and ideas people would actually use help decide what comes next.
 
-- **Found a bug?** [Report it](https://github.com/HighTechForms/shelf/issues/new?template=bug.yml).
-- **Have an idea, or want one from the list above?** [Suggest it](https://github.com/HighTechForms/shelf/issues/new?template=suggestion.yml). Check the [open suggestions](https://github.com/HighTechForms/shelf/issues?q=is%3Aopen+label%3Aenhancement) first and add a 👍 to ones you'd use.
-- **Have a question?** Ask in [Discussions](https://github.com/HighTechForms/shelf/discussions/categories/q-a).
+- **Found a bug?** [Report it](https://github.com/cklester/shelf/issues/new?template=bug.yml).
+- **Have an idea, or want one from the list above?** [Suggest it](https://github.com/cklester/shelf/issues/new?template=suggestion.yml). Check the [open suggestions](https://github.com/cklester/shelf/issues?q=is%3Aopen+label%3Aenhancement) first and add a 👍 to ones you'd use.
+- **Have a question?** Ask in [Discussions](https://github.com/cklester/shelf/discussions/categories/q-a).
 
 Please never post your client ID, sign-in details, or anything from your Drive you'd rather keep private.
 

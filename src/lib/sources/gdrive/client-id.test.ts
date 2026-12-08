@@ -22,7 +22,7 @@ describe('checkClientId', () => {
     ['AIzaSyA1234567890abcdef', /API key/],
     ['123456789012', /project number/],
     ['123456789012-abcdefghijklmnop', /end is missing/],
-    ['https://hightechforms.github.io', /web address/],
+    ['https://cklester.github.io', /web address/],
     ['hello world', /doesn't look like/],
   ])('explains what is wrong with %j', (input, msg) => {
     const r = checkClientId(input);

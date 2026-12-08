@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Please check the [open suggestions](https://github.com/HighTechForms/shelf/issues?q=is%3Aopen+label%3Aenhancement) first; if yours is there, a 👍 on it helps more than a new post.
+        Thanks for the idea. Please check the [open suggestions](https://github.com/cklester/shelf/issues?q=is%3Aopen+label%3Aenhancement) first; if yours is there, a 👍 on it helps more than a new post.
 
         Shelf is a personal project with a few fixed rules: no server, no cost to run, it never changes your books, and no tracking. Ideas that would break one of these can't be built, but they are still read.
   - type: textarea
