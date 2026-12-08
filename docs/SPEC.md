@@ -229,7 +229,7 @@ Shelf has one Library screen: your folders are just one way of grouping it, besi
 
 - **Search.** One fuzzy text field over all book details: title, author, series, subject, year, publisher, ISBN and folder path. Book details only, never the text inside books (full-text search may come later as an "also search book text" toggle). Search always covers the whole library, with a "this folder only" option when you're inside a folder.
 - **Group by.** Folders · Author · Topic · Fiction/Nonfiction · Subject · None.
-  - *Folders* mirrors your source tree (`Books/Topics/Author`) and is the only drill-down grouping, with a back trail at the top.
+  - *Folders* mirrors your source tree (`Books/Topics/Author`) and is the only drill-down grouping, with a back trail at the top. Inside a folder, its subfolders come first as rows, then its books as a grid of covers, or as a list, chosen with the toolbar's Covers/List button and remembered on each device. Each folder row shows the folder's name, what's directly inside it ("6 folders · 12 books"), how many of its books are on this device, and up to three small covers of books in it. These come from the folder's last saved listing; Shelf lists folders you haven't opened in the background, one level at a time, only while online and signed in. A folder name starting with `_` is shown without the underscore, with a pin, and sorted first.
   - *Author, Topic, Fiction/Nonfiction, Subject* show one scrolling list with section headers.
   - *None* shows every book in one sorted grid.
 - **Filters** (chips, combinable): Checked Out, Unread, In progress, Finished, Fiction, Nonfiction, EPUB, PDF. Grouped by Folders, only folders containing matches are shown.
@@ -426,6 +426,10 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 **Sources for v1.1, 4 Dec 2026:** Google Drive and OneDrive are the primary targets; OneDrive comes after the groundwork for more than one source. WebDAV is planned for v1.1 after the groundwork (plan of 8 Dec 2026); Dropbox and OPDS stay as ideas, not scheduled; iCloud Drive, Proton Drive and Amazon Drive are not possible. Details, open decisions (MSAL.js or a hand-written flow; whether a daily OneDrive Reconnect is acceptable; Dropbox app-folder option) and the reasons are under Sources → "Sources in v1.1".
 
 **WebDAV and per-source sync, 8 Dec 2026:** a WebDAV source (for a home server, e.g. CopyParty over Tailscale, perhaps for family) was planned and left in v1.1, after the multi-source groundwork; nothing is built now. Each source now syncs its own progress and covers to itself instead of through one sync home. Still open for v1.1: how widely the Content Security Policy allows WebDAV servers, and adding `happy-dom` for the parser tests. The plan, server CORS settings and error messages are under Sources → "Sources in v1.1" → WebDAV.
+
+**Folder rows, 8 Dec 2026:** after comparing four mockups (shelves of covers, folder cards, a bookcase, richer rows), folders stay rows, because rows need the least scrolling to reach a book, and gain their contents, an on-device count and small covers (see Library and metadata → Group by → *Folders*). Books inside a folder keep the grid of covers.
+
+**Bookcase style, 8 Dec 2026 (considered; not scheduled):** folders shown as shelves, with covers standing on a ledge and author folders as spines, offered as a folder style in Settings beside Rows. The owner decides after using the rows.
 
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
