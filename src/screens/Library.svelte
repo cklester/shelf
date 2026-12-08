@@ -11,6 +11,8 @@
   import { online } from '$lib/net';
   import { Listing, formatSize } from '$lib/library/listing.svelte';
   import { folderName, trailTo } from '$lib/library/trail';
+  import { summarize, describeContents, folderLabel, pinnedFirst, titleHue } from '$lib/library/folders';
+  import { savedListing, listUnopened } from '$lib/library/listing.svelte';
   import { href, go } from '$lib/router';
   import Icon from '../components/Icon.svelte';
   import ProblemView from '../components/ProblemView.svelte';
@@ -28,6 +30,7 @@
 
   $effect(() => {
     listing.load(folder);
+    inside = {};
   });
 
   function savedWhen(at: number): string {
@@ -62,8 +65,30 @@
   }
 
   const stem = titleFromName;
-  const folders = $derived(listing.entries.filter((e) => e.kind === 'folder'));
+  const folders = $derived(pinnedFirst(listing.entries.filter((e) => e.kind === 'folder')));
   const books = $derived(listing.entries.filter((e) => e.kind !== 'folder'));
+
+  // Each subfolder's last saved listing, for what its row says about it.
+  let inside = $state<Record<string, Entry[]>>({});
+  $effect(() => {
+    for (const f of folders) {
+      if (inside[f.id]) continue;
+      savedListing(f.id).then((s) => s && (inside = { ...inside, [f.id]: s.entries }));
+    }
+  });
+  // Then list subfolders never opened, in the background, once this folder has
+  // loaded. Cancelled when you leave or the list changes.
+  $effect(() => {
+    if (listing.loading || !$online || !folders.length) return;
+    let stop = false;
+    const refs = folders.map((f) => ({ id: f.id, name: f.name }));
+    listUnopened(refs, (id, entries) => (inside = { ...inside, [id]: entries }), () => stop);
+    return () => (stop = true);
+  });
+  const summaryOf = (id: string) => {
+    const entries = inside[id];
+    return entries && summarize(entries, keyOf, (k) => $onDevice.has(k), (k) => $covers.has(k));
+  };
 
   // Continue reading: unfinished books from this source, latest first.
   const prefix = `${source.kind}:`;
@@ -162,10 +187,27 @@
       {#if folders.length}
         <ul class="rows">
           {#each folders as e (e.id)}
+            {@const { label, pinned } = folderLabel(e.name)}
+            {@const s = summaryOf(e.id)}
             <li>
-              <a class="row" href={href(['shelf', e.id])}>
-                <span class="glyph"><Icon name="folder" /></span>
-                <span class="name">{e.name}</span>
+              <a class="row folder" href={href(['shelf', e.id])}>
+                <span class="tint" style:--hue={titleHue(label)}><Icon name={pinned ? 'pin' : 'folder'} size={20} /></span>
+                <span class="text">
+                  <span class="name">{label}{#if pinned}<span class="visually-hidden"> (pinned)</span>{/if}</span>
+                  {#if s}
+                    <span class="meta small">
+                      {describeContents(s)}{#if s.here}<span class="on-device"><span class="dot"></span>{s.here} on device</span>{/if}
+                    </span>
+                  {/if}
+                </span>
+                {#if s?.thumbs.length}
+                  <span class="thumbs" aria-hidden="true">
+                    {#each s.thumbs as t (t.key)}
+                      {@const c = $covers.get(t.key)}
+                      <span class="thumb" style:--hue={titleHue(t.title)}>{#if c}<img src={c} alt="" draggable="false" />{/if}</span>
+                    {/each}
+                  </span>
+                {/if}
                 <Icon name="chevron" size={18} />
               </a>
             </li>
@@ -234,6 +276,35 @@
     gap: 1.1rem 0.9rem;
   }
   .rows + .grid, .rows.after { border-top: 1px solid var(--line); }
+  .folder { gap: 0.75rem; min-height: 68px; padding-block: 0.7rem; }
+  .tint {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: hsl(var(--hue) 45% 55%);
+    background: hsl(var(--hue) 45% 50% / 0.16);
+  }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+  .text .name { white-space: nowrap; }
+  .folder .meta { display: flex; flex-wrap: wrap; gap: 0 0.6rem; white-space: normal; }
+  .on-device { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--accent); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .thumbs { flex: none; display: flex; padding-left: 10px; }
+  .thumb {
+    width: 26px;
+    height: 39px;
+    margin-left: -10px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: linear-gradient(160deg, hsl(var(--hue) 38% 42%), hsl(var(--hue) 42% 28%));
+    box-shadow: -2px 0 4px rgb(0 0 0 / 0.3);
+    outline: 1px solid var(--bg);
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .here-badge { display: inline-flex; vertical-align: -2px; color: var(--accent); margin-right: 0.2rem; }
   .tile {
     display: flex;

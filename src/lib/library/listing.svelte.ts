@@ -22,6 +22,35 @@ export async function savedListing(folderId: string): Promise<Saved | undefined>
   return kvGet<Saved>(KEY(folderId));
 }
 
+async function saveListing(folderId: string, entries: Entry[]): Promise<void> {
+  recordChildren(folderId, entries);
+  await kvSet<Saved>(KEY(folderId), { entries, at: Date.now() });
+}
+
+/**
+ * Lists folders that have never been opened, one at a time, so their rows can
+ * say what's inside. Only while online with a fresh token: it never asks you
+ * to reconnect, and stops quietly at the first problem or when `cancelled()`.
+ */
+export async function listUnopened(
+  folders: FolderRef[],
+  onListed: (folderId: string, entries: Entry[]) => void,
+  cancelled: () => boolean,
+): Promise<void> {
+  for (const f of folders) {
+    if (cancelled() || !navigator.onLine || !hasFreshToken()) return;
+    if (await savedListing(f.id)) continue;
+    try {
+      const entries = await source.list(f);
+      if (cancelled()) return;
+      await saveListing(f.id, entries);
+      onListed(f.id, entries);
+    } catch {
+      return;
+    }
+  }
+}
+
 export class Listing {
   entries = $state<Entry[]>([]);
   /** A request to Drive is running. */
@@ -108,11 +137,10 @@ export class Listing {
     try {
       const entries = await source.list(folder);
       if (seq !== this.#seq) return;
-      recordChildren(folder.id, entries);
       this.entries = entries;
       this.fromSaved = false;
       this.offline = false;
-      await kvSet<Saved>(KEY(folder.id), { entries: $state.snapshot(entries) as Entry[], at: Date.now() });
+      await saveListing(folder.id, $state.snapshot(entries) as Entry[]);
     } catch (e) {
       if (seq !== this.#seq) return;
       const p = describeError(e);
