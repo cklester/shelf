@@ -54,7 +54,7 @@ describe('sign-in error mapping', () => {
     expect(p.googleErrors?.some((g) => g.meaning.includes('https://x.github.io'))).toBe(true);
   });
 
-  it('points access_denied at test users', () => {
+  it('points access_denied at Audience, to publish the app', () => {
     expect(problemFromTokenError('access_denied').fix?.url).toContain('/auth/audience');
   });
 });

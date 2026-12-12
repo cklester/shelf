@@ -207,7 +207,7 @@ Shelf connects to Google Drive in two ways. The primary one has each person run 
 
 1. Create a Google Cloud project (e.g. "My Shelf").
 2. Turn on the Google Drive API and the Books API. Optionally create an API key (restricted to the Books API) for book-data lookups.
-3. Set up the consent screen: External, an app name, your email; add yourself as a test user.
+3. Set up the consent screen: External, an app name, your email; under Branding, Shelf's home page and privacy policy links (shown with Copy buttons; no logo, which would trigger Google's review); the two scopes; then Audience → Publish app. Publishing needs no verification for your own use and stops Google's 7-day re-consent for apps in Testing.
 4. Create an OAuth client ID of type Web application, with Shelf's address (e.g. `https://yourname.github.io`) as an authorized JavaScript origin.
 5. Paste the client ID into Shelf, sign in, click Advanced → Continue on Google's warning once, then pick your root folder.
 
@@ -401,6 +401,8 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 **Change, 4 Dec 2026:** basic PDF viewing moved into v0.1, because the owner's library is mostly PDFs and Gate 1 needs a week of real reading. It downloads the whole file (as for EPUB), shows one page per screen scaled to fit (turned like an EPUB) or, by a Pages/Scroll switch remembered per device, a vertical scroll fitted to the width, and has no zoom, saved position or offline copy yet; those stay in their original phases, and byte-range streaming stays in v1.0.
 
 **Gate 1, 4 Dec 2026:** passed early on the owner's approval. Logs from Android and desktop showed one sign-in per device and every renewal working (silently on a tap, or with one Reconnect tap after the app had been closed). A day-8 check covers Google's 7-day limits for apps in Testing.
+
+**Day-8 check, 11 Dec 2026:** failed as feared. On day 8 Google asked for the permissions again (checkboxes and an "app in testing" notice), because consent for apps in Testing lasts 7 days. Fix: publish the project (Audience → Publish app). Google requires a home page and privacy policy link first; Shelf's own (`https://cklester.github.io/shelf/` and the README's Privacy section) serve every user. The published, unverified app signs in with the usual "Google hasn't verified this app" screen and no testing notice. The wizard now tells people to publish instead of adding test users. A second day-8 check is due around 18 Dec 2026.
 
 **v0.5 decisions, 4 Dec 2026:** bundle two reading fonts (Literata, Atkinson Hyperlegible); a temporary "Remove all downloaded books" in Settings until Return to Shelf arrives in v1.0; a "Continue reading" row at the top of the Library until the Home screen exists; table of contents for EPUBs; optional "dark pages" (inverted) for PDFs, off by default; covers for books not yet downloaded use Drive's thumbnails if that fits the no-server and CSP rules, otherwise title cards until v1.0. (Outcome: title cards. Google documents Drive thumbnail links as short-lived and not meant for web pages, and using them would loosen the CSP.)
 

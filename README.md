@@ -70,7 +70,7 @@ Shelf reads a folder you already have, so Google requires each person to connect
 
 1. **Create a Google Cloud project.** Free, no credit card.
 2. **Turn on the Google Drive API.**
-3. **Set up the consent screen,** and add yourself as a test user.
+3. **Set up the consent screen** with Shelf's home page and privacy links (the wizard has them ready to copy), then **publish it**. Publishing needs no review and doesn't make anything public; it stops Google asking for your permission again every 7 days.
 4. **Create an OAuth client ID** of type "Web application", with `https://cklester.github.io` as an authorized JavaScript origin.
 5. **Paste your client ID into Shelf and sign in,** then pick your books folder.
 
@@ -110,7 +110,9 @@ To use Shelf on another device, open the same address there, paste the same clie
 
 | What you see | What to do |
 | --- | --- |
-| "Google hasn't verified this app" | Expected for your own Google Cloud project. Choose **Continue**. |
+| "Google hasn't verified this app" | Expected for your own Google Cloud project. Choose **Advanced**, then **Go to** (your app name), then **Continue**. |
+| Google asks for your permission again (with checkboxes) every week | Your Google project is still in Testing. In the Google Auth Platform, fill in the home page and privacy links under **Branding**, then **Audience** → **Publish app**. |
+| Looking for Shelf in your Google account's connected apps | It's listed under its address, **cklester.github.io**, not your app name. |
 | **Reconnect to Google Drive** button | Tap it and confirm in Google's window. Your books and places are unaffected. |
 | Sign-in window doesn't appear | Allow pop-ups for the Shelf address. |
 | "This book isn't on this device yet" | You're offline, and the book hasn't been opened on this device. Open it once while online. |

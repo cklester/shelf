@@ -26,7 +26,7 @@ export function googlePopupErrors(origin: string): { seen: string; meaning: stri
     },
     {
       seen: 'Access blocked … has not completed the Google verification process (Error 403: access_denied)',
-      meaning: 'Add your Google account as a test user under Audience in the Google Auth Platform.',
+      meaning: 'Your app is still in Testing. Under Audience in the Google Auth Platform, click Publish app, then try again.',
     },
     {
       seen: 'Google hasn’t verified this app',
@@ -65,7 +65,7 @@ export function problemFromTokenError(error: string, description?: string): Prob
     return {
       code: 'access_denied',
       title: 'Access wasn’t allowed',
-      message: 'Google says access was denied. If you pressed Cancel, tap Sign in and choose Continue. If Google said the app is blocked, add yourself as a test user under Audience.',
+      message: 'Google says access was denied. If you pressed Cancel, tap Sign in and choose Continue. If Google said the app is blocked, your app is still in Testing: open Audience and click Publish app.',
       fix: { label: 'Open Audience', url: `${CONSOLE}/auth/audience` },
     };
   }

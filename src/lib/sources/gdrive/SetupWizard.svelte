@@ -16,6 +16,10 @@
   const C = 'https://console.cloud.google.com';
   const origin = location.origin;
   const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)/.test(origin);
+  // Google won't publish an app without a home page and privacy policy link;
+  // every user can give Shelf's own.
+  const homePage = isLocal ? 'https://cklester.github.io/shelf/' : `${origin}${import.meta.env.BASE_URL}`;
+  const privacyPage = 'https://github.com/cklester/shelf#privacy';
 
   let input = $state(getClientId() ?? '');
   let touched = $state(false);
@@ -81,13 +85,29 @@
       <h2>Set up the consent screen</h2>
       <ol class="sub">
         <li>Open <strong>Google Auth Platform</strong> and click <strong>Get started</strong>. Give the app a name (e.g. <em>My Shelf</em>), choose your email as the support email, pick <strong>External</strong> as the audience, enter your email as the contact, agree, and click <strong>Create</strong>.</li>
-        <li>Go to <strong>Audience</strong> → <strong>Test users</strong> → <strong>Add users</strong>, and add the Google account that holds your books.</li>
+        <li>Go to <strong>Branding</strong>. Paste these two links as the <strong>Application home page</strong> and the <strong>Application privacy policy link</strong>. Leave the logo empty (a logo makes Google review the app). Click <strong>Save</strong>.
+          <div class="copyrow">
+            <code>{homePage}</code>
+            <button class="secondary" onclick={() => copy(homePage)}>
+              <Icon name={copied === homePage ? 'check' : 'copy'} size={16} /> {copied === homePage ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <div class="copyrow">
+            <code>{privacyPage}</code>
+            <button class="secondary" onclick={() => copy(privacyPage)}>
+              <Icon name={copied === privacyPage ? 'check' : 'copy'} size={16} /> {copied === privacyPage ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </li>
         <li>Go to <strong>Data access</strong> → <strong>Add or remove scopes</strong>, tick <code>…/auth/drive.readonly</code> and <code>…/auth/drive.appdata</code>, then <strong>Update</strong> and <strong>Save</strong>.</li>
+        <li>Go to <strong>Audience</strong>, click <strong>Publish app</strong>, then <strong>Confirm</strong>. If Google mentions verification, you don’t need to apply: that’s for apps other people use, and you are the only user of yours.</li>
       </ol>
+      <p class="small muted">Why publish: while an app is in “Testing”, Google asks for your permission again every 7 days. Publishing doesn’t make your app public or put it in any store.</p>
       <div class="links">
         <a class="button secondary" href="{C}/auth/overview" target="_blank" rel="noopener">Google Auth Platform <Icon name="external" size={16} /></a>
-        <a class="button secondary" href="{C}/auth/audience" target="_blank" rel="noopener">Audience <Icon name="external" size={16} /></a>
+        <a class="button secondary" href="{C}/auth/branding" target="_blank" rel="noopener">Branding <Icon name="external" size={16} /></a>
         <a class="button secondary" href="{C}/auth/scopes" target="_blank" rel="noopener">Data access <Icon name="external" size={16} /></a>
+        <a class="button secondary" href="{C}/auth/audience" target="_blank" rel="noopener">Audience <Icon name="external" size={16} /></a>
       </div>
     </li>
 
