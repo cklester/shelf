@@ -433,6 +433,14 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 **Bookcase style, 8 Dec 2026 (considered; not scheduled):** folders shown as shelves, with covers standing on a ledge and author folders as spines, offered as a folder style in Settings beside Rows. The owner decides after using the rows.
 
+**Consider list, 19 Dec 2026 (considered; not scheduled):** a list of books you might read, saved from recommendations such as a YouTube review. If built, it would fit v1.0 or later, next to Import, since both use the Android share target. The owner decides after using the app.
+
+- **Adding:** on Android, share a link from any app (YouTube, a browser) to Shelf (installed app only) and an "Add to Consider" sheet opens with the link filled in. On desktop, Chrome and Edge don't offer web apps in the share menu, so you paste the link into Add. A book can also be added with no link.
+- **Items are books, not links:** each item is a book or series (title, optional author, optional note) with its source link and the date added. One shared link can hold several books, which you add later. Lookup of titles uses Open Library, as for metadata.
+- **In your library:** when a book that matches an item appears in the library, the item shows "In your library now" and opens the book. Matching is by title and author, as for metadata, and can be wrong; you can unlink a match.
+- **Storage and sync:** one small file in each source's hidden app folder, like progress and settings. No new permissions; nothing is written to `Books/`.
+- **Limits:** Shelf doesn't fetch the shared page or the video's title (CORS, and no proxy); it keeps whatever title text the share brings and you can edit it. Links open in a new tab. No new dependency.
+
 Each gate is a go/no-go check: if Gate 1 fails, the setup and sign-in flow is reworked before anything else is built. Phases are sized by scope, not dates; dates can be set once the open questions below are answered.
 
 ## Decisions and open questions

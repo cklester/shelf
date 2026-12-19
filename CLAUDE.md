@@ -61,6 +61,7 @@ GitHub Pages ──(install and updates)──▶ Shelf PWA on the device
 | Import (considered, unlikely; not scheduled) | Drag-and-drop, file picker and Android share to Shelf: the book stays on the device, with a link to open `Books/` in Drive so the user adds it there. Shelf never uploads. Owner may reconsider after using the app | — |
 | Word by word (considered; not scheduled) | One word at a time at a set speed, with a fixed focus letter, variable timing, tap to pause with the sentence shown, and the same position as the normal reader. The owner decides after using the app | — |
 | Bookcase style (considered; not scheduled) | Folders shown as shelves, with covers standing on a ledge and author folders as spines, offered as a folder style in Settings beside Rows. The owner decides after using the rows | — |
+| Consider list (considered; not scheduled) | Books you might read, saved from recommendations: share a link to Shelf on Android (paste on desktop), add the books it names, "In your library now" when a match appears. One file in the app folder, no new permissions. The owner decides after using the app | — |
 | v1.1 and later | Multi-source groundwork (each source syncs to itself, decided 8 Dec 2026), then OneDrive (with Google Drive, the primary targets); WebDAV planned after the groundwork; Quick mode, highlights, comics. Dropbox and OPDS kept as ideas, not scheduled (see SPEC.md "Sources in v1.1") | — |
 
 ## Working style
