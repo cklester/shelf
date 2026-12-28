@@ -23,7 +23,7 @@ v1 is a reader for one person across their own devices, with Google Drive first 
 **Goals (v1)**
 
 - Connect one or more sources (Google Drive, then OneDrive), each pointed at a root folder such as `Books/`.
-- Browse the source's folder tree as shelves, with covers, title and progress, in one Library screen with fuzzy search, filters and grouping by folder, author, topic, fiction or nonfiction and subject.
+- Browse the source's folder tree as shelves, with covers, title and progress, in one Library screen with fuzzy search, filters and grouping by folder, author, topic, fiction or nonfiction and subject, or a topic → author view Shelf builds itself (Auto).
 - Open EPUB, PDF, plain text and single-file HTML in the reader, with text selection and dictionary lookup.
 - Download on open; read fully offline once downloaded.
 - Downloaded books are "Checked out" and stay on the device until you tap Return to Shelf.
@@ -64,7 +64,7 @@ Shelf has six screens; reading is never more than two taps from launch.
 | Screen | What it shows | Main actions |
 | --- | --- | --- |
 | Home | Checked Out row (books on this device, last opened first), then each source as a card | Resume a book, open a source's Library |
-| Library | One source's books: search field, Group by buttons (Folders, Author, Topic, Fiction/Nonfiction, Subject, None), filter chips and sort. Covers show a progress ring and a Checked Out badge | Search, group, filter, sort, drill into folders, pull to refresh, open book |
+| Library | One source's books: search field, Group by buttons (Folders, Auto, Author, Topic, Fiction/Nonfiction, Subject, None), filter chips and sort. Covers show a progress ring and a Checked Out badge | Search, group, filter, sort, drill into folders, pull to refresh, open book |
 | Book details | Cover, title, author, year, subjects, folder, format, size, progress | Read, Return to Shelf, Fix match |
 | Reader | The book, full screen. Tap the centre for the toolbar; tap or swipe the edges to turn pages; long-press a word to select it | Contents, font and theme, Define, mark finished, Return to Shelf |
 | Checked Out | Every downloaded book with its size and total storage used | Return one, return all finished |
@@ -228,20 +228,30 @@ Shelf has one Library screen: your folders are just one way of grouping it, besi
 **The Library screen**
 
 - **Search.** One fuzzy text field over all book details: title, author, series, subject, year, publisher, ISBN and folder path. Book details only, never the text inside books (full-text search may come later as an "also search book text" toggle). Search always covers the whole library, with a "this folder only" option when you're inside a folder.
-- **Group by.** Folders · Author · Topic · Fiction/Nonfiction · Subject · None.
-  - *Folders* mirrors your source tree (`Books/Topics/Author`) and is the only drill-down grouping, with a back trail at the top. Inside a folder, its subfolders come first as rows, then its books as a grid of covers, or as a list, chosen with the toolbar's Covers/List button and remembered on each device. Each folder row shows the folder's name, what's directly inside it ("6 folders · 12 books"), how many of its books are on this device, and up to three small covers of books in it. These come from the folder's last saved listing; Shelf lists folders you haven't opened in the background, one level at a time, only while online and signed in. A folder name starting with `_` is shown without the underscore, with a pin, and sorted first.
+- **Group by.** Folders · Auto · Author · Topic · Fiction/Nonfiction · Subject · None.
+  - *Folders* mirrors your source tree (`Books/Topics/Author`) and is a drill-down grouping, with a back trail at the top. Inside a folder, its subfolders come first as rows, then its books as a grid of covers, or as a list, chosen with the toolbar's Covers/List button and remembered on each device. Each folder row shows the folder's name, what's directly inside it ("6 folders · 12 books"), how many of its books are on this device, and up to three small covers of books in it. These come from the folder's last saved listing; Shelf lists folders you haven't opened in the background, one level at a time, only while online and signed in. A folder name starting with `_` is shown without the underscore, with a pin, and sorted first.
+  - *Auto* is a drill-down view that Shelf builds itself: topic, then author, then books, however the files are arranged. Nothing moves in the cloud. The topic is the book's top-level folder. A book loose in the library folder goes under Fiction or Nonfiction if its subjects or an online lookup say so, otherwise Unsorted. Books with no known author are listed directly under their topic.
   - *Author, Topic, Fiction/Nonfiction, Subject* show one scrolling list with section headers.
   - *None* shows every book in one sorted grid.
 - **Filters** (chips, combinable): Checked Out, Unread, In progress, Finished, Fiction, Nonfiction, EPUB, PDF. Grouped by Folders, only folders containing matches are shown.
 - **Sort:** title, author, year first published, recently added, recently read.
 - **Defaults:** Folders on first launch; after that Shelf remembers your last grouping, filters and sort. New groupings (Series, Decade) can be added later as more buttons.
 
-**How book data is gathered**, cheapest source first, each filling only the gaps left by the one before:
+**How book data is gathered.** Four sources, cheapest first. Online lookups only fill gaps left by the first two; which of those two wins depends on the format (see Finding the author).
 
-1. **Folder and file names.** `Books/History/Barbara Tuchman/The Guns of August.epub` already gives topic, author and title.
-2. **The book's own metadata.** EPUBs carry title, author, publication date, subjects and often an ISBN. Shelf reads just that part of the file (typically tens of KB, using byte-range downloads), not the whole book.
+1. **Folder and file names.** `Books/History/Barbara Tuchman/The Guns of August.epub` already gives topic, author and title. File names can be `Title - Author` or `Author - Title`.
+2. **The book's own metadata.** EPUBs carry title, author, publication date, subjects and often an ISBN. Shelf reads just that part of the file (typically tens of KB, using byte-range downloads), not the whole book. PDFs have a few such fields too, but they are often blank or wrong.
 3. **[Open Library](https://openlibrary.org/dev/docs/api/search).** Free, no key, run by the Internet Archive. Looked up by ISBN, or by title and author: first publication year, subjects, cover.
 4. **Google Books.** Fills gaps, especially "Fiction" or nonfiction categories. Uses an API key from your own Google project, created as an optional step in the setup wizard; skipped if you don't add one.
+
+**Finding the author**
+
+- **EPUB:** the book's own details, then the file name, then a folder name.
+- **PDF:** the file name, then a folder name, then the PDF's stored details.
+- **File names:** the author is the part that matches a folder above the book or an author known from another book. If neither part matches, Shelf assumes `Title - Author` when the last part looks like a name.
+- **Folder names** count as an author only if they match the file name or an author known from another book, so a folder named after a book isn't taken for its author.
+- Spellings of the same author ("Tolkien, J.R.R." and "J. R. R. Tolkien") are merged. Placeholders such as "Unknown" and "Untitled" are ignored.
+- Fix match corrections always win. Shelf doesn't read page text to find authors.
 
 **Fiction or nonfiction** is decided from subjects and categories: anything tagged with a fiction subject ("Fiction", "Science fiction", "Novels") is fiction; anything else with subjects is nonfiction; no data means "Unsorted".
 
@@ -433,6 +443,8 @@ Build the riskiest piece first: v0.1 exists to prove the setup wizard and Google
 
 **Bookcase style, 8 Dec 2026 (considered; not scheduled):** folders shown as shelves, with covers standing on a ledge and author folders as spines, offered as a folder style in Settings beside Rows. The owner decides after using the rows.
 
+**Auto view and finding authors, 28 Dec 2026 (v1.0):** so that books can be put anywhere, Library gains an Auto grouping (topic, then author, then books), and the rules for finding an author now depend on the format. They come from a read-only check of the owner's library (311 books: 32 EPUBs, 271 PDFs). All 32 EPUBs were read: 94% had a usable title and author, and 27 of 28 authors matched a folder, but only 16% had subjects. Of 50 sampled PDFs, 28% had a usable title and author stored, some of them wrong; file names were the better source. Reading the first six pages of PDFs was tried and dropped: it added few correct authors, sometimes named the wrong person, and took 886 KB per PDF instead of 261 KB. New EPUBs can go anywhere; new PDFs are best put in a topic folder and named `Title - Author.pdf`. How well Open Library fills the gaps is still to be tested when v1.0 starts.
+
 **Consider list, 19 Dec 2026 (considered; not scheduled):** a list of books you might read, saved from recommendations such as a YouTube review. If built, it would fit v1.0 or later, next to Import, since both use the Android share target. The owner decides after using the app.
 
 - **Adding:** on Android, share a link from any app (YouTube, a browser) to Shelf (installed app only) and an "Add to Consider" sheet opens with the link filled in. On desktop, Chrome and Edge don't offer web apps in the share menu, so you paste the link into Add. A book can also be added with no link.
@@ -452,7 +464,7 @@ Your review on 3 Dec 2026 settled the first round; three smaller questions remai
 | Name | Shelf |
 | Target devices | Android and desktop (Windows, Mac, Linux). iPhone and iPad are not supported; Apple's limits on web apps are not worked around. Why, as of Dec 2026: every iOS browser must use WebKit; Safari blocks the Google cookies that silent token renewal needs, so sign-in would be asked for about every hour; Safari clears a site's storage after 7 days without a visit (home-screen apps are exempt but keep separate storage, and the Google sign-in window is unreliable there); there is no install prompt; and Apple's web-app support has shifted (home-screen apps were briefly removed in the EU in 2024). Each fix would need a server or Safari-only workarounds. Revisit if Apple lifts these limits |
 | Formats in v1 | EPUB, PDF, plain text (`.txt`) and single-file HTML (`.htm`, `.html`, `.xhtml`) |
-| Library organization | Folders as you keep them (`Books/Topics/Author`), in one Library screen with fuzzy search over book details, filters, and grouping by folder, author, topic, fiction or nonfiction, and subject, using free book-data services (see Library and metadata) |
+| Library organization | Folders as you keep them (`Books/Topics/Author`), or an Auto view (topic, author, books) that Shelf builds itself, in one Library screen with fuzzy search over book details, filters, and grouping by folder, author, topic, fiction or nonfiction, and subject, using free book-data services (see Library and metadata) |
 | Book-data sources | Open Library (no key) and Google Books (optional API key from your own project) |
 | Fixing wrong matches | Fix match is in v1 |
 | iPhone sign-in helper | Dropped. No server pieces of any kind |
