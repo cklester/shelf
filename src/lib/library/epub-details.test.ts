@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ReconnectNeededError, type Entry } from '$lib/sources/types';
 import { findIsbn, parseOpf, readEpubDetails, type ReadRange } from './epub-details';
-import { fictionFrom, fictionFromFolders, formatReport, matchFolder, runBookCheck, sameAuthor, spread, usableAuthor, usableTitle } from './bookcheck';
 
 async function deflate(raw: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));
@@ -107,85 +105,5 @@ describe('findIsbn', () => {
     expect(findIsbn('urn:isbn:0-306-40615-2')).toBe('0306406152');
     expect(findIsbn('9780141439519')).toBeUndefined();
     expect(findIsbn('urn:uuid:1234')).toBeUndefined();
-  });
-});
-
-describe('scoring', () => {
-  it('spots unusable titles and authors', () => {
-    expect(['Dune', '1984', 'It'].every(usableTitle)).toBe(true);
-    expect([undefined, 'Untitled', 'Microsoft Word - ch1', 'draft.indd', '9780141439518'].some(usableTitle)).toBe(false);
-    expect(usableAuthor('Ursula K. Le Guin')).toBe(true);
-    expect([undefined, 'Unknown', 'www.example.com', 'admin'].some(usableAuthor)).toBe(false);
-  });
-
-  it('matches spelling variants of an author, not different people', () => {
-    expect(sameAuthor('Frank Herbert', 'frank herbert')).toBe('same');
-    for (const [a, b] of [
-      ['J. R. R. Tolkien', 'Tolkien, J.R.R.'], ['JRR Tolkien', 'John Tolkien'], ['Tolkien', 'J.R.R. Tolkien'],
-      ['Le Guin, Ursula K.', 'Ursula K. Le Guin'], ['Gabriel García Márquez', 'Garcia Marquez, Gabriel'],
-      ['Terry Pratchett & Neil Gaiman', 'Neil Gaiman'], ['Kurt Vonnegut, Jr.', 'Kurt Vonnegut'],
-    ]) expect(sameAuthor(a, b), `${a} / ${b}`).toBe('variant');
-    expect(sameAuthor('Brian Herbert', 'Frank Herbert')).toBe(false);
-    expect(matchFolder(['Frank Herbert'], ['Fiction', '_Frank Herbert', 'Dune'])).toBe('same');
-  });
-
-  it('decides fiction from subjects and folders', () => {
-    expect(fictionFrom(['Science fiction'])).toBe('fiction');
-    expect(fictionFrom(['Nonfiction', 'History'])).toBe('nonfiction');
-    expect(fictionFrom([])).toBe('unsorted');
-    expect(fictionFromFolders(['Non-Fiction', 'X'])).toBe('nonfiction');
-    expect(fictionFromFolders(['fiction', 'X'])).toBe('fiction');
-    expect(fictionFromFolders(['Manuals'])).toBeUndefined();
-  });
-
-  it('spreads a sample over the list', () => {
-    expect(spread([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)).toEqual([0, 2, 4, 6, 8]);
-    expect(spread([1, 2], 5)).toEqual([1, 2]);
-  });
-});
-
-describe('runBookCheck', async () => {
-  const file = await epub('<dc:title>Dune</dc:title><dc:creator>Herbert, Frank</dc:creator><dc:subject>Science fiction</dc:subject>');
-  const folder = (id: string, name: string): Entry => ({ id, name, kind: 'folder', modified: '', version: '' });
-  const tree: Record<string, Entry[]> = {
-    root: [folder('f', 'fiction')],
-    f: [folder('a', 'Frank Herbert'), folder('root', 'loop')],
-    a: [
-      { id: 'b', name: 'Dune.epub', kind: 'book', format: 'epub', size: file.length, modified: '', version: '' },
-      { id: 'c', name: 'Bad.epub', kind: 'book', format: 'epub', size: 0, modified: '', version: '' },
-      { id: 'd', name: 'Frank Herbert - Notes.txt', kind: 'book', format: 'txt', size: 5, modified: '', version: '' },
-    ],
-  };
-  const list = async (f: { id: string }) => tree[f.id];
-  const root = { id: 'root', name: 'Books' };
-  const noPdf = async () => ({ authors: [], subjects: [] });
-  const slice = async (_: unknown, o?: { range?: [number, number] }) => new Blob([file.slice(o!.range![0], o!.range![1] + 1)]);
-
-  it('walks folders, reads books and reports', async () => {
-    const scan = await runBookCheck({ list, download: slice }, root, noPdf, () => {}, new AbortController().signal);
-    expect(scan.stopped).toBeUndefined();
-    const report = formatReport(scan);
-    expect(report).toContain('3 books in 3 folders (EPUB 2, PDF 0, TXT 1, HTML 0)');
-    expect(report).toContain('Author matches a folder above: 100% (1 of 1), target 90%: PASS');
-    expect(report).toContain('empty file  |  fiction/Frank Herbert/Bad.epub');
-  });
-
-  it('reports what PDF pages gave, and skips EPUBs when told to', async () => {
-    const pdf: Entry = { id: 'p', name: 'Smith notes.pdf', kind: 'book', format: 'pdf', size: 9, modified: '', version: '' };
-    const readPdf = async () => ({ authors: [], subjects: [], pages: ['by Jane Smith\nISBN 978-0-14-143951-8'] });
-    const scan = await runBookCheck(
-      { list: async () => [pdf, ...tree.a], download: slice }, root, readPdf, () => {}, new AbortController().signal, { epub: 0, pdf: 5 },
-    );
-    const report = formatReport(scan);
-    expect(report).toContain('Sampled: 0 EPUBs, 1 PDFs');
-    expect(report).toContain('Identified either way: 100% (1 of 1)');
-    expect(report).toContain('ISBN 9780141439518; by Jane Smith; no text  |  Smith notes.pdf');
-  });
-
-  it('stops when partial downloads are ignored or sign-in runs out', async () => {
-    const go = (download: () => Promise<Blob>) =>
-      runBookCheck({ list, download }, root, noPdf, () => {}, new AbortController().signal);
-    expect((await go(async () => new Blob([file]))).stopped).toContain('whole file');
-    expect((await go(async () => { throw new ReconnectNeededError(); })).stopped).toContain('Reconnect');
   });
 });

@@ -4,7 +4,6 @@
   import { logEntries, loadLog, clearLog, formatLog, type LogEntry } from '$lib/diagnostics/log';
   import { back } from '$lib/router';
   import Icon from '../components/Icon.svelte';
-  import BookCheck from '../components/BookCheck.svelte';
 
   let now = $state(Date.now());
   let checkMsg = $state('');
@@ -77,8 +76,6 @@
         </div>
         {#if checkMsg}<p class="small">{checkMsg}</p>{/if}
       </section>
-
-      <BookCheck />
 
       <section>
         <h2>Sign-in log <span class="muted small">(this device only, newest first)</span></h2>
