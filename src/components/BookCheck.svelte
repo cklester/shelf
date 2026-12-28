@@ -20,7 +20,16 @@
     progress = 'Starting…';
     try {
       const { readPdfDetails } = await import('$lib/reader/pdf-details');
-      report = formatReport(await runBookCheck(source, $rootFolder, readPdfDetails, (m) => (progress = m), ctl.signal));
+      report = formatReport(
+        await runBookCheck(
+          source,
+          $rootFolder,
+          (read, size) => readPdfDetails(read, size, 6),
+          (m) => (progress = m),
+          ctl.signal,
+          { epub: 0, pdf: 50 }, // the EPUBs were checked on 28 Dec 2026
+        ),
+      );
       progress = '';
     } catch (e) {
       progress = `Couldn’t run the check: ${(e as Error)?.message ?? e}`;
@@ -39,8 +48,8 @@
 <section class="card">
   <h2>Check book details <span class="muted small">(temporary)</span></h2>
   <p class="small">
-    Reads the title, author and subjects stored inside a sample of your books, and compares them with your folders. Your
-    books aren’t changed, and the report isn’t saved or sent anywhere. Keep this screen open while it runs.
+    Looks for the title and author of up to 50 of your PDFs: in their stored details, and in the text of their first six
+    pages. Your books aren’t changed, and the report isn’t saved or sent anywhere. Keep this screen open while it runs.
   </p>
   <div class="actions">
     {#if running}

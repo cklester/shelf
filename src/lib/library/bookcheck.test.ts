@@ -170,6 +170,18 @@ describe('runBookCheck', async () => {
     expect(report).toContain('empty file  |  fiction/Frank Herbert/Bad.epub');
   });
 
+  it('reports what PDF pages gave, and skips EPUBs when told to', async () => {
+    const pdf: Entry = { id: 'p', name: 'Smith notes.pdf', kind: 'book', format: 'pdf', size: 9, modified: '', version: '' };
+    const readPdf = async () => ({ authors: [], subjects: [], pages: ['by Jane Smith\nISBN 978-0-14-143951-8'] });
+    const scan = await runBookCheck(
+      { list: async () => [pdf, ...tree.a], download: slice }, root, readPdf, () => {}, new AbortController().signal, { epub: 0, pdf: 5 },
+    );
+    const report = formatReport(scan);
+    expect(report).toContain('Sampled: 0 EPUBs, 1 PDFs');
+    expect(report).toContain('Identified either way: 100% (1 of 1)');
+    expect(report).toContain('ISBN 9780141439518; by Jane Smith; no text  |  Smith notes.pdf');
+  });
+
   it('stops when partial downloads are ignored or sign-in runs out', async () => {
     const go = (download: () => Promise<Blob>) =>
       runBookCheck({ list, download }, root, noPdf, () => {}, new AbortController().signal);

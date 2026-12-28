@@ -5,9 +5,8 @@
 // the report.
 import { ReconnectNeededError, titleFromName, type BookFormat, type Entry, type FolderRef, type SourceAdapter } from '$lib/sources/types';
 import { readEpubDetails, type BookDetails, type ReadRange } from './epub-details';
+import { findClues, type PageClues } from './page-clues';
 
-const MAX_EPUBS = 200;
-const MAX_PDFS = 50;
 const PARALLEL = 4;
 
 export interface FoundBook {
@@ -19,9 +18,14 @@ export interface FoundBook {
   folders: string[];
 }
 
+type PdfReader = (read: ReadRange, size: number) => Promise<BookDetails & { pages?: string[]; pagesError?: string }>;
+
 export interface Result {
   book: FoundBook;
   details?: BookDetails;
+  /** What a PDF's first pages say; only the clues are kept, not the text. */
+  clues?: PageClues;
+  pagesError?: string;
   error?: string;
   bytes: number;
   requests: number;
@@ -44,17 +48,18 @@ class StopCheck extends Error {}
 export async function runBookCheck(
   source: Pick<SourceAdapter, 'list' | 'download'>,
   root: FolderRef,
-  readPdf: (read: ReadRange, size: number) => Promise<BookDetails>,
+  readPdf: PdfReader,
   onProgress: (message: string) => void,
   signal: AbortSignal,
+  max = { epub: 200, pdf: 50 },
 ): Promise<Scan> {
   const scan: Scan = { books: [], folders: 0, results: [] };
   try {
     await listAll(source, root, scan, onProgress, signal);
     const byPath = [...scan.books].sort((a, b) => pathOf(a).localeCompare(pathOf(b)));
     const sample = [
-      ...spread(byPath.filter((b) => b.format === 'epub'), MAX_EPUBS),
-      ...spread(byPath.filter((b) => b.format === 'pdf'), MAX_PDFS),
+      ...spread(byPath.filter((b) => b.format === 'epub'), max.epub),
+      ...spread(byPath.filter((b) => b.format === 'pdf'), max.pdf),
     ];
     let done = 0;
     onProgress(`Reading details: 0 of ${sample.length} books`);
@@ -103,7 +108,7 @@ async function listAll(
 async function readBook(
   source: Pick<SourceAdapter, 'download'>,
   book: FoundBook,
-  readPdf: (read: ReadRange, size: number) => Promise<BookDetails>,
+  readPdf: PdfReader,
   signal: AbortSignal,
 ): Promise<Result> {
   const r: Result = { book, bytes: 0, requests: 0, ms: 0 };
@@ -124,7 +129,13 @@ async function readBook(
   };
   try {
     if (!book.size) throw new Error('empty file');
-    r.details = await (book.format === 'pdf' ? readPdf : readEpubDetails)(read, book.size);
+    if (book.format === 'pdf') {
+      const { pages, pagesError, ...details } = await readPdf(read, book.size);
+      r.details = details;
+      r.pagesError = pagesError;
+      if (pages) r.clues = findClues(pages);
+    } else r.details = await readEpubDetails(read, book.size);
+    if (fatal) throw fatal; // a page that failed for want of sign-in, say
   } catch (e) {
     if (fatal) throw fatal;
     r.error = (e as Error)?.message ?? String(e);
@@ -295,6 +306,12 @@ export function formatReport(scan: Scan): string {
   const checkable = settled.filter((k) => k.folder);
   const wrongKind = checkable.filter((k) => k.says !== k.folder);
 
+  const withPages = pdfs.filter((r) => r.clues);
+  const named = (r: Result) => goodTitle(r) && goodAuthor(r);
+  const pageAuthor = (r: Result) => r.clues?.byline ?? r.clues?.copyright;
+  const rescued = withPages.filter((r) => !named(r) && (r.clues!.isbn || pageAuthor(r)));
+  const inPath = withPages.filter((r) => pageAuthor(r) && [...r.book.folders, r.book.name].some((p) => plain(p).includes(plain(pageAuthor(r)!).split(' ').at(-1)!)));
+
   const nameOnly = books.filter((b) => b.format !== 'epub');
   const splitName = nameOnly.filter((b) => /\S\s+[-–—]\s+\S/.test(titleFromName(b.name)));
   const authorsOf = (r: Result) => r.details!.authors.join('; ') || '(none)';
@@ -304,7 +321,7 @@ export function formatReport(scan: Scan): string {
     ...(scan.stopped ? [`STOPPED EARLY: ${scan.stopped}. Results so far:`] : []),
     `Library: ${books.length} books in ${scan.folders} folders (EPUB ${count('epub')}, PDF ${count('pdf')}, TXT ${count('txt')}, HTML ${count('html')})`,
     `Sampled: ${epubs.length} EPUBs, ${pdfs.length} PDFs`,
-    '',
+    ...(epubs.length ? ['',
     'EPUBs',
     `Readable: ${pct(read.length, epubs.length)}`,
     `Usable title and author: ${verdict(epubs.filter((r) => goodTitle(r) && goodAuthor(r)).length, epubs.length, 90)}`,
@@ -315,12 +332,21 @@ export function formatReport(scan: Scan): string {
     `  agrees with your fiction/nonfiction folder: ${pct(checkable.length - wrongKind.length, checkable.length)}`,
     `ISBN: ${has('isbn')}`,
     `Date: ${has('date')}`,
-    `Series: ${has('series')}`,
+    `Series: ${has('series')}`] : []),
     '',
     'PDFs',
     `Readable: ${pct(pdfRead.length, pdfs.length)}`,
     `Usable title: ${pct(pdfs.filter(goodTitle).length, pdfs.length)}`,
-    `Usable title and author: ${pct(pdfs.filter((r) => goodTitle(r) && goodAuthor(r)).length, pdfs.length)}`,
+    `Usable title and author: ${pct(pdfs.filter(named).length, pdfs.length)}`,
+    '',
+    'PDF first pages (up to 6)',
+    `Readable text: ${pct(withPages.filter((r) => r.clues!.hasText).length, pdfs.length)}`,
+    `ISBN: ${pct(withPages.filter((r) => r.clues!.isbn).length, pdfs.length)}`,
+    `"By" line: ${pct(withPages.filter((r) => r.clues!.byline).length, pdfs.length)}`,
+    `Copyright line naming a person: ${pct(withPages.filter((r) => r.clues!.copyright).length, pdfs.length)}`,
+    `  that author's surname is also in the file or folder name: ${pct(inPath.length, withPages.filter(pageAuthor).length)}`,
+    `Rescued (no usable title and author stored, but an ISBN or author on the pages): ${rescued.length}`,
+    `Identified either way: ${pct(pdfs.filter(named).length + rescued.length, pdfs.length)}`,
     '',
     `File names like "Author - Title" (PDF, TXT and HTML): ${pct(splitName.length, nameOnly.length)}`,
     '',
@@ -333,6 +359,22 @@ export function formatReport(scan: Scan): string {
       'EPUBs without a usable title or author',
       read.filter((r) => !goodTitle(r) || !goodAuthor(r)).map((r) => `"${r.details!.title ?? ''}" by ${authorsOf(r)}  |  ${pathOf(r.book)}`),
       20,
+    ),
+    ...section(
+      'What each PDF gave',
+      withPages.map((r) => {
+        const c = r.clues!;
+        const got = [
+          named(r) && `stored: ${r.details!.title} by ${authorsOf(r)}`,
+          c.isbn && `ISBN ${c.isbn}`,
+          c.byline && `by ${c.byline}`,
+          c.copyright && `© ${c.copyright}`,
+          !c.hasText && 'no text',
+          r.pagesError && `pages: ${r.pagesError}`,
+        ].filter(Boolean);
+        return `${got.join('; ') || 'nothing'}  |  ${pathOf(r.book)}`;
+      }),
+      50,
     ),
     ...section('Could not read', results.filter((r) => r.error).map((r) => `${r.error}  |  ${pathOf(r.book)}`), 20),
   ].join('\n');
